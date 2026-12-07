@@ -4,7 +4,7 @@ from pathlib import Path
 
 APP_NAME = "QuranA"
 APP_NAME_FA = "قرآنا"
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.3.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -35,6 +35,31 @@ def _int_env(name, default):
 
 
 PORT = _int_env("PORT", 8080)
+
+# ---------- بخش‌بندی گزارش برای چت‌بات‌ها ----------
+# برخی چت‌بات‌ها (مثلاً DeepSeek) فایل بزرگ را کامل نمی‌خوانند. گزارش‌های
+# بزرگ‌تر از این سقف به چند فایل «بخش k از n» تقسیم می‌شوند. مقدار پیش‌فرض
+# با توجه به سقف خواندن فایل در اپ DeepSeek انتخاب شده است.
+REPORT_PART_MAX_CHARS = max(5000, _int_env("REPORT_PART_MAX_CHARS", 36000))
+
+# ---------- تحلیل هوشمند با DeepSeek روی NVIDIA NIM (اختیاری) ----------
+# کلید فقط از محیط/.env خوانده می‌شود؛ اگر خالی باشد، ربات بدون تحلیل خودکار کار می‌کند.
+LLM_API_KEY = (
+    os.environ.get("NVIDIA_API_KEY")
+    or os.environ.get("LLM_API_KEY")
+    or ""
+).strip()
+LLM_API_BASE = (
+    os.environ.get("LLM_API_BASE")
+    or "https://integrate.api.nvidia.com/v1"
+).strip().rstrip("/")
+LLM_MODEL = (
+    os.environ.get("LLM_MODEL")
+    or "deepseek-ai/deepseek-v4.1-flash"
+).strip()
+LLM_TIMEOUT = _int_env("LLM_TIMEOUT", 120)
+LLM_MAX_TOKENS = _int_env("LLM_MAX_TOKENS", 4096)
+LLM_MAX_INPUT_CHARS = _int_env("LLM_MAX_INPUT_CHARS", 180000)
 
 POLL_TIMEOUT = 30
 REPORT_DIR_MAX_AGE_DAYS = 7

@@ -23,8 +23,9 @@ bot_handler.handle_update
    │     ├─ بازیابی متن هر آیه از جدول ayat
    │     ├─ گروه‌بندی بر اساس (سوره، آیه) و حذف تکرار
    │     └─ مرتب‌سازی و محاسبه آمار
-   ├─ report_generator.generate_report → فایل UTF-8
-   ├─ prompt_builder.build_chat_prompt → متن پرامپت آمادهٔ کپی
+   ├─ report_generator.generate_report_parts → یک یا چند فایل UTF-8
+   │     └─ بخش‌بندی «k از n» با شناسهٔ مشترک و خط پایان یکتا
+   ├─ prompt_builder.build_chat_prompt → متن پرامپت آمادهٔ کپی (آگاه به بخش‌ها)
    └─ bale_api.sendDocument + sendMessage
 ```
 
@@ -40,10 +41,11 @@ bot_handler.handle_update
 
 - `surahs(index_, ayas, name_ar, name_en, tname, type)`
 - `ayat(surah, ayah, text)` — متن مرجع، بدون بسم‌الله تکراری.
-- `words(surah, ayah, word_pos, buck, arabic, surface, norm)`:
+- `words(surah, ayah, word_pos, buck, arabic, surface, norm, norm_loose)`:
   - `surface` فرم واقعی متن مرجع (نمایش در گزارش)
   - `arabic` فرم بازگشایی‌شده از داده صرفی (تحلیل)
   - `norm` فرم نرمال برای جست‌وجو
+  - `norm_loose` همان فرم بدون همزهٔ مستقل `ء` (تطبیق تحمل‌پذیر همزه)
 - `segments(surah, ayah, word_pos, seg_pos, buck, tag, lemma, lemma_norm, root, features)`
 
 ایندکس‌ها روی `words.norm` و `segments.root` قرار دارند.

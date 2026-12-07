@@ -86,10 +86,12 @@ def test_post_processes_message(repo, fake_client, tmp_path):
 def test_duplicate_update_ignored(repo, fake_client, tmp_path):
     app = make_app(repo, fake_client, tmp_path)
     status1, payload1 = post(app, update_payload(20))
+    docs_after_first = len(fake_client.docs)
     status2, payload2 = post(app, update_payload(20))
     assert status1 == 200 and payload1["processed"] is True
     assert status2 == 200 and payload2["processed"] is False
-    assert len(fake_client.docs) == 1
+    assert docs_after_first >= 1
+    assert len(fake_client.docs) == docs_after_first
 
 
 def test_non_message_update_is_accepted(repo, fake_client, tmp_path):

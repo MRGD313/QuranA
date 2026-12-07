@@ -1,4 +1,5 @@
 """آزمون‌های هسته: نرمال‌سازی، Buckwalter، تشخیص ریشه، جست‌وجو، گزارش، منطق ربات."""
+import re
 import sys
 from pathlib import Path
 
@@ -12,10 +13,18 @@ from src.text_normalizer import normalize_arabic, normalize_word, valid_word, de
 from src.buckwalter import buckwalter_to_arabic, arabic_to_buckwalter
 from src.morphology import resolve_roots
 from src.search_service import search_root
-from src.report_generator import generate_report
+from src.report_generator import generate_report, generate_report_parts, pes_num
 from src.bot_handler import (BotHandler, MSG_START, MSG_EMPTY, MSG_MULTI_WORDS,
                              MSG_INVALID_CHAR, MSG_PERSIAN_LETTER,
                              MSG_NOT_FOUND)
+
+
+VERSE_HEADER_RE = re.compile(r"\[[^\]]*— سوره (\d+), آیه (\d+)\]")
+PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+
+
+def verse_keys(text):
+    return [(int(a), int(b)) for a, b in VERSE_HEADER_RE.findall(text)]
 
 
 def ambiguous_norm(repo):
@@ -187,6 +196,64 @@ def test_report_filename_safe(repo, tmp_path):
     assert not any(c in path.name for c in bad)
 
 
+# ---------------- گزارش چندبخشی ----------------
+def test_report_parts_cover_every_verse_once(repo, tmp_path):
+    """هر آیه دقیقاً یک‌بار، به‌ترتیب، و هیچ بخشی از سقف نویسه بیشتر نشود."""
+    result = search_root("سجد", repo)
+    limit = 12000
+    bundle = generate_report_parts("سجد", "سَجَدَ", "سجد", result, repo,
+                                   out_dir=tmp_path, max_chars=limit)
+    assert bundle.total_parts > 1, "گزارش باید در این سقف چندبخشی شود"
+    assert len(bundle.paths) == bundle.total_parts
+
+    texts = [p.read_text(encoding="utf-8") for p in bundle.paths]
+    assert all(len(t) <= limit for t in texts), "هیچ بخشی نباید از سقف بیشتر شود"
+    keys = [k for t in texts for k in verse_keys(t)]
+    expected = [(g.surah, g.ayah) for g in result["ayat"]]
+    assert keys == expected, "ترتیب و شمار آیات باید عیناً حفظ شود"
+    assert len(set(keys)) == len(keys), "هیچ آیه‌ای نباید تکرار شود"
+
+    for i, text in enumerate(texts, start=1):
+        assert f"شناسهٔ گزارش: {bundle.report_id}" in text
+        assert f"شمارهٔ بخش: {pes_num(i)} از {pes_num(bundle.total_parts)}" in text
+        assert "=== پایان بخش" in text
+        assert f"-P{i} ===" in text
+    # آمار و منابع فقط یک‌بار (در بخش آخر)
+    assert texts[-1].count("تعداد آیات یکتا: " + str(result["unique_ayahs"])) == 1
+    assert sum(t.count("آمار نهایی") for t in texts) == 1
+    assert sum(t.count("منابع و محدودیت‌ها") for t in texts) == 1
+
+
+def test_report_part_names_and_single_file(repo, tmp_path):
+    result = search_root("سجد", repo)
+    bundle = generate_report_parts("سجد", "سَجَدَ", "سجد", result, repo,
+                                   out_dir=tmp_path, max_chars=10 ** 9)
+    assert bundle.total_parts == 1
+    assert "part" not in bundle.paths[0].name
+    text = bundle.paths[0].read_text(encoding="utf-8")
+    assert "شمارهٔ بخش: ۱ از ۱" in text
+    assert "=== پایان گزارش" in text
+
+    split = generate_report_parts("سجد", "سَجَدَ", "سجد", result, repo,
+                                  out_dir=tmp_path, max_chars=12000)
+    names = [p.name for p in split.paths]
+    assert names[0].endswith("part1of%d.txt" % split.total_parts)
+    assert names[-1].endswith(f"part{split.total_parts}of{split.total_parts}.txt")
+
+
+def test_forms_do_not_straddle_parts(repo, tmp_path):
+    """فهرست واژه‌ها هم اگر بزرگ باشد باید شماره‌گذاری پیوسته داشته باشد."""
+    result = search_root("اتي", repo)
+    bundle = generate_report_parts("اتي", "اتي", "اتي", result, repo,
+                                   out_dir=tmp_path, max_chars=9000)
+    texts = [p.read_text(encoding="utf-8") for p in bundle.paths]
+    numbers = []
+    for text in texts:
+        numbers += [int(n.translate(PERSIAN_DIGITS))
+                    for n in re.findall(r"^([۰-۹]+)\. واژه: ", text, re.M)]
+    assert numbers == list(range(1, result["distinct_word_forms"] + 1))
+
+
 # ---------------- منطق ربات (بله) ----------------
 def test_start_message(repo, fake_client):
     h = BotHandler(fake_client, repo)
@@ -235,7 +302,7 @@ def test_word_to_report(repo, fake_client, tmp_path):
     # پس از فایل، متن پرامپت آمادهٔ کپی ارسال می‌شود
     prompt = fake_client.texts()[-1]
     assert "پژوهشگر قرآن" in prompt
-    assert "فایل متنی پیوست" in prompt
+    assert "متنی پیوست" in prompt
     assert "«كتب»" in prompt and "«كتاب»" in prompt
     assert "قرآن را با قرآن" in prompt
     assert len(prompt) <= 4000
@@ -254,6 +321,59 @@ def test_prompt_builder_is_root_specific():
     assert "آیات ناهم" in p
     assert "سوره:آیه" in p
     assert len(p) <= 4000
+
+
+def test_prompt_single_file_has_coverage_guard():
+    from src.prompt_builder import build_chat_prompt
+    result = {"distinct_word_forms": 5, "lexical_events": 9, "unique_ayahs": 7}
+    p = build_chat_prompt("علم", "علم", "علم", result)
+    assert "پیش از تحلیل پوشش را بررسی کن" in p
+    assert "=== پایان گزارش ===" in p
+    assert "فایل ناقص" in p
+    assert "در 3 فایل" not in p
+
+
+def test_prompt_multi_part_requires_all_parts():
+    from src.prompt_builder import build_chat_prompt
+    result = {"distinct_word_forms": 45, "lexical_events": 382, "unique_ayahs": 353}
+    p = build_chat_prompt("ايي", "آیه", "ايه", result,
+                          part_count=3, report_id="RPT-TEST1234")
+    assert "در 3 فایل جداگانه" in p
+    assert "بخش 1 از 3" in p and "بخش 3 از 3" in p
+    assert "RPT-TEST1234" in p
+    assert "پایان بخش" in p
+    assert "همهٔ 353 آیه را در نظر بگیرد" in p
+    assert "تحلیل را شروع نکن" in p
+    assert len(p) <= 4000
+
+
+def test_bot_sends_every_part_then_one_prompt(repo, fake_client, tmp_path):
+    """گزارش چندبخشی: همهٔ بخش‌ها ارسال شوند و فقط یک پرامپت بیاید."""
+    h = BotHandler(fake_client, repo, out_dir=tmp_path)
+    h.handle_update(30, 1, "كتاب")
+    docs = [d for d in fake_client.docs if d[0] == 30]
+    assert len(docs) > 1, "گزارش «كتاب» در سقف پیش‌فرض باید چندبخشی شود"
+    assert all("بخش" in (d[2] or "") for d in docs)
+    assert docs[0][1].name.endswith(f"part1of{len(docs)}.txt")
+
+    prompts = [t for t in fake_client.texts() if "پژوهشگر قرآن" in t]
+    assert len(prompts) == 1, "پرامپت باید یک‌بار ارسال شود"
+    assert f"بخش 1 از {len(docs)}" in prompts[0]
+    assert "پایان بخش" in prompts[0]
+
+    stored = h.last_report[30]
+    assert len(stored["report_paths"]) == len(docs)
+    # پرامپت /analyze باید تک‌فایلی باشد، چون کل متن یک‌جا به مدل می‌رود
+    assert "فایل جداگانه" not in stored["prompt"]
+
+
+def test_bot_single_part_keeps_old_caption(repo, fake_client, tmp_path):
+    h = BotHandler(fake_client, repo, out_dir=tmp_path)
+    h.handle_update(31, 1, "سجد")
+    docs = [d for d in fake_client.docs if d[0] == 31]
+    assert len(docs) == 1
+    assert "بخش" not in (docs[0][2] or "")
+    assert "گزارش واژه‌های هم‌ریشه" in docs[0][2]
 
 
 def test_prompt_not_sent_when_document_fails(repo, fake_client, tmp_path):

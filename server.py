@@ -35,9 +35,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from config import (APP_NAME, APP_VERSION, BALE_TOKEN, DB_PATH, PORT,
-                    PUBLIC_BASE_URL, WEBHOOK_PATH_PREFIX, WEBHOOK_SECRET)
+                    PUBLIC_BASE_URL, WEBHOOK_PATH_PREFIX, WEBHOOK_SECRET,
+                    LLM_API_KEY, LLM_API_BASE, LLM_MODEL, LLM_TIMEOUT,
+                    LLM_MAX_TOKENS, LLM_MAX_INPUT_CHARS)
 from src.bale_api import BaleClient, iter_text_messages, redact_secret_url
 from src.bot_handler import BotHandler
+from src.llm_client import LLMClient
 from src.quran_repository import QuranRepository
 
 log = logging.getLogger("qurana.webhook")
@@ -187,7 +190,22 @@ def main() -> int:
     log.info("%s v%s — شروع (حالت webhook)", APP_NAME, APP_VERSION)
     repo = QuranRepository(DB_PATH).connect()
     client = BaleClient(BALE_TOKEN)
-    app = WebhookApp(BotHandler(client, repo), secret=WEBHOOK_SECRET)
+    llm_client = LLMClient(
+        api_key=LLM_API_KEY,
+        base_url=LLM_API_BASE,
+        model=LLM_MODEL,
+        timeout=LLM_TIMEOUT,
+        max_tokens=LLM_MAX_TOKENS,
+        max_input_chars=LLM_MAX_INPUT_CHARS,
+    )
+    if llm_client.ready:
+        log.info("تحلیل هوشمند فعال است — مدل: %s", llm_client.model)
+    else:
+        log.info("تحلیل هوشمند غیرفعال است (NVIDIA_API_KEY تنظیم نشده).")
+    app = WebhookApp(
+        BotHandler(client, repo, llm_client=llm_client, async_llm=True),
+        secret=WEBHOOK_SECRET,
+    )
 
     if PUBLIC_BASE_URL:
         url = app.public_url(PUBLIC_BASE_URL)

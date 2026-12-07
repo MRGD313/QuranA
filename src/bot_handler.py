@@ -11,8 +11,9 @@ import threading
 from pathlib import Path
 
 from .search_service import search_root
-from .report_generator import generate_report
+from .report_generator import generate_report_parts
 from .prompt_builder import build_chat_prompt
+from .llm_client import LLMError, split_message
 from .text_normalizer import normalize_word, normalize_arabic, valid_word, detect_script
 log = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ MSG_START = (
     "کلمه موردنظرت را بفرست تا واژه‌های هم‌ریشه آن را در قرآن کریم بررسی کنم "
     "و آیات مرتبط را در قالب فایل متنی برایت بفرستم.\n"
     "مثال: علم / كتاب / سجد\n"
+    "پس از دریافت گزارش، با دستور /analyze می‌توانی تحلیل هوشمند قرآنی (DeepSeek) را هم دریافت کنی.\n"
     "توجه: اگر ربات چند دقیقه بی‌استفاده مانده باشد، پاسخ اول ممکن است تا حدود "
     "یک دقیقه طول بکشد. پیام شما ذخیره می‌شود و از دست نمی‌رود."
 )
@@ -36,16 +38,42 @@ MSG_SESSION_EXPIRED = (
     "جلسه انتخاب ریشه منقضی شده است (ربات مدتی بی‌استفاده مانده). "
     "لطفاً واژه را دوباره بفرستید."
 )
+MSG_ANALYZE_HINT = (
+    "برای دریافت تحلیل خودکار این گزارش با DeepSeek (روی NVIDIA NIM)، "
+    "دستور /analyze را بفرستید."
+)
+MSG_ANALYZE_DISABLED = (
+    "تحلیل هوشمند در این نسخه فعال نیست (کلید NVIDIA_API_KEY تنظیم نشده است). "
+    "می‌توانید فایل گزارش و پرامپت بالا را در چت‌بات دلخواه خود استفاده کنید."
+)
+MSG_ANALYZE_NO_REPORT = (
+    "ابتدا یک واژه بفرستید تا گزارش ریشهٔ آن ساخته شود، سپس دستور /analyze را ارسال کنید."
+)
+MSG_ANALYZE_BUSY = "تحلیل قبلی شما هنوز در حال انجام است. لطفاً کمی صبر کنید."
+MSG_ANALYZE_STARTED = (
+    "در حال تحلیل قرآنی ریشهٔ «{root}» با DeepSeek (NVIDIA NIM) هستم... "
+    "این کار ممکن است ۲۰ تا ۶۰ ثانیه طول بکشد."
+)
+MSG_ANALYZE_FAILED = "تحلیل هوشمند ناموفق بود: {err}"
+
+ANALYZE_COMMANDS = {"/analyze", "/تحلیل", "/تحليل"}
+LAST_REPORT_LIMIT = 500
 
 
 class BotHandler:
-    def __init__(self, client, repo, out_dir=None):
+    def __init__(self, client, repo, out_dir=None, llm_client=None, async_llm: bool = False):
         self.client = client
         self.repo = repo
         self.out_dir = out_dir          # پوشه گزارش‌ها (برای آزمون‌ها متمایز می‌شود)
+        self.llm = llm_client
+        self.async_llm = bool(async_llm)
         self.lock = threading.Lock()
+        self._analyze_lock = threading.Lock()
+        self._analyzing = set()
         # chat_id -> dict(state='choose-root', options=[...], word=, normalized=)
         self.pending = {}
+        # chat_id -> dict(root=, word=, normalized=, prompt=, report_path=)
+        self.last_report = {}
 
     # ---------- پردازش پیام‌ها (متوالی) ----------
     def handle_update(self, chat_id, message_id, text: str):
@@ -63,6 +91,12 @@ class BotHandler:
         # 1) /start
         if text.startswith("/start"):
             self.client.send_message(chat_id, MSG_START)
+            return
+
+        # 1.5) /analyze — تحلیل هوشمند آخرین گزارش با DeepSeek (NVIDIA NIM)
+        cmd = text.strip().split()[0].lower() if text.strip() else ""
+        if cmd in ANALYZE_COMMANDS:
+            self._handle_analyze(chat_id)
             return
 
         # 2) اگر کاربر در مرحله یش ریشه است
@@ -142,21 +176,113 @@ class BotHandler:
         if result["unique_ayahs"] == 0:
             self.client.send_message(chat_id, "این ریشه در داده صرفی قرآن یافت نشد.")
             return
-        path: Path = generate_report(root, word, normalized, result, self.repo, out_dir=self.out_dir)
-        try:
-            self.client.send_document(
-                chat_id, path,
-                caption=f"QuranA — گزارش واژه‌های هم‌ریشه «{root}» در قرآن کریم — "
-                        f"{result['distinct_word_forms']} واژه، "
-                        f"{result['unique_ayahs']} آیه. متن پرامپت گفت‌وگو در پیام بعدی است.")
-        except Exception as exc:
-            log.exception("ارسال فایل شکست خورد")
-            self.client.send_message(chat_id, MSG_SEND_FAILED.format(err=exc))
-            return
+        bundle = generate_report_parts(root, word, normalized, result, self.repo,
+                                       out_dir=self.out_dir)
+        total = bundle.total_parts
+        for i, path in enumerate(bundle.paths, start=1):
+            if total > 1:
+                caption = (
+                    f"QuranA — گزارش «{root}» — بخش {i} از {total} — "
+                    f"{result['distinct_word_forms']} واژه، {result['unique_ayahs']} آیه "
+                    "در کل. همهٔ بخش‌ها را با هم به چت‌بات بدهید؛ متن پرامپت در پیام بعدی است.")
+            else:
+                caption = (
+                    f"QuranA — گزارش واژه‌های هم‌ریشه «{root}» در قرآن کریم — "
+                    f"{result['distinct_word_forms']} واژه، "
+                    f"{result['unique_ayahs']} آیه. متن پرامپت گفت‌وگو در پیام بعدی است.")
+            try:
+                self.client.send_document(chat_id, path, caption=caption)
+            except Exception as exc:
+                log.exception("ارسال فایل شکست خورد")
+                self.client.send_message(chat_id, MSG_SEND_FAILED.format(err=exc))
+                return
 
-        # متن آمادهٔ کپی برای چت‌بات، همراه همان فایل پیوست
+        # متن آمادهٔ کپی برای چت‌بات، همراه همان فایل(های) پیوست
+        prompt = build_chat_prompt(root, word, normalized, result,
+                                   part_count=total, report_id=bundle.report_id)
         try:
-            self.client.send_message(
-                chat_id, build_chat_prompt(root, word, normalized, result))
+            self.client.send_message(chat_id, prompt)
         except Exception:
             log.exception("ارسال متن پرامپت شکست خورد (فایل قبلاً ارسال شده است)")
+
+        # پرامپت تک‌فایلی برای /analyze؛ آنجا کل متن در یک درخواست می‌رود.
+        analyze_prompt = prompt if total == 1 else build_chat_prompt(
+            root, word, normalized, result, part_count=1)
+
+        # ذخیرهٔ آخرین گزارش برای تحلیل اختیاری با /analyze
+        self.last_report[chat_id] = {
+            "root": root,
+            "word": word,
+            "normalized": normalized,
+            "prompt": analyze_prompt,
+            "report_paths": list(bundle.paths),
+            "report_id": bundle.report_id,
+        }
+        while len(self.last_report) > LAST_REPORT_LIMIT:
+            self.last_report.pop(next(iter(self.last_report)), None)
+
+        if self.llm and self.llm.ready:
+            try:
+                self.client.send_message(chat_id, MSG_ANALYZE_HINT)
+            except Exception:
+                log.exception("ارسال راهنمای تحلیل هوشمند شکست خورد")
+
+    # ---------- تحلیل هوشمند (NVIDIA NIM / DeepSeek) ----------
+    def _handle_analyze(self, chat_id):
+        if not (self.llm and self.llm.ready):
+            self.client.send_message(chat_id, MSG_ANALYZE_DISABLED)
+            return
+
+        ctx = self.last_report.get(chat_id)
+        paths = list(ctx.get("report_paths") or []) if ctx else []
+        if not paths or not all(Path(p).exists() for p in paths):
+            self.client.send_message(chat_id, MSG_ANALYZE_NO_REPORT)
+            return
+
+        with self._analyze_lock:
+            if chat_id in self._analyzing:
+                self.client.send_message(chat_id, MSG_ANALYZE_BUSY)
+                return
+            self._analyzing.add(chat_id)
+
+        self.client.send_message(chat_id, MSG_ANALYZE_STARTED.format(root=ctx["root"]))
+
+        if self.async_llm:
+            t = threading.Thread(
+                target=self._run_analysis,
+                args=(chat_id, dict(ctx)),
+                daemon=True,
+                name=f"llm-analyze-{chat_id}",
+            )
+            t.start()
+        else:
+            self._run_analysis(chat_id, dict(ctx))
+
+    def _run_analysis(self, chat_id, ctx: dict):
+        try:
+            paths = ctx.get("report_paths") or []
+            report_text = "\n\n".join(
+                Path(p).read_text(encoding="utf-8") for p in paths)
+            analysis = self.llm.analyze_report(ctx["prompt"], report_text)
+            header = f"تحلیل هوشمند قرآنی ریشهٔ «{ctx['root']}» (واژه: «{ctx['word']}»)\n\n"
+            chunks = split_message(header + analysis, limit=3900)
+            for chunk in chunks:
+                self.client.send_message(chat_id, chunk)
+        except LLMError as exc:
+            log.warning("تحلیل هوشمند ناموفق برای chat=%s (%s): %s", chat_id, exc.code, exc.message)
+            try:
+                self.client.send_message(chat_id, MSG_ANALYZE_FAILED.format(err=exc.message))
+            except Exception:
+                log.exception("ارسال پیام خطای تحلیل هوشمند شکست خورد")
+        except Exception as exc:
+            log.exception("خطای پیش‌بینی‌نشده در تحلیل هوشمند برای chat=%s: %s", chat_id, exc)
+            try:
+                self.client.send_message(
+                    chat_id,
+                    MSG_ANALYZE_FAILED.format(err="خطای داخلی در پردازش تحلیل."),
+                )
+            except Exception:
+                pass
+        finally:
+            with self._analyze_lock:
+                self._analyzing.discard(chat_id)

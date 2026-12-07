@@ -4,6 +4,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-07
+
+### Added
+
+- Multi-part reports: reports larger than `REPORT_PART_MAX_CHARS` (default
+  36,000 characters) are split into `part k of n` files. Every part carries the
+  same report ID, its part number, the verse range and count it contains, and a
+  unique end marker (`RPT-XXXXXXXX-Pk`). No verse is ever split across parts and
+  every verse appears exactly once.
+- The chat prompt is part-aware: it names the part count and report ID, requires
+  the assistant to list received parts, sum their verse counts against the
+  declared total and verify each part's end marker, and forbids starting the
+  analysis while a part is missing or truncated.
+- Single-file reports also carry the report ID and a coverage-check instruction,
+  so truncation by a chat app can be detected even without splitting.
+- `docs/CHATBOT_GUIDE.md`: how to hand multi-part reports to DeepSeek, ChatGPT
+  and Gemini, and how to verify the assistant actually saw every verse.
+- Optional in-bot analysis: `/analyze` (or `/تحلیل`) sends the current report to
+  DeepSeek on NVIDIA NIM when `NVIDIA_API_KEY` is set, with a clean failure path
+  when the key, model or size limit is a problem.
+
+### Changed
+
+- `/analyze` now feeds all report parts to the model; the automatic analysis
+  prompt stays single-file because the joined text is sent in one request.
+
 ## [0.2.1] - 2026-11-22
 
 ### Fixed

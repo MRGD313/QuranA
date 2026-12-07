@@ -12,6 +12,12 @@
 | `WEBHOOK_SECRET` | توصیه‌شده | بخش مخفی مسیر webhook؛ بدون آن مسیر قابل حدس است |
 | `PUBLIC_BASE_URL` | خیر | آدرس عمومی سرویس؛ روی Render از `RENDER_EXTERNAL_URL` خوانده می‌شود |
 | `PORT` | خیر | پورت سرور webhook؛ پیش‌فرض ۸۰۸۰ (Render خودش مقدار می‌دهد) |
+| `NVIDIA_API_KEY` | خیر | کلید رایگان NVIDIA NIM از `build.nvidia.com` برای فعال‌سازی دستور `/analyze` با DeepSeek |
+| `LLM_API_BASE` | خیر | آدرس endpoint سازگار با OpenAI؛ پیش‌فرض `https://integrate.api.nvidia.com/v1` |
+| `LLM_MODEL` | خیر | شناسهٔ مدل؛ پیش‌فرض `deepseek-ai/deepseek-v4.1-flash` |
+| `LLM_TIMEOUT` | خیر | مهلت انتظار پاسخ مدل به ثانیه؛ پیش‌فرض ۱۲۰ |
+| `LLM_MAX_TOKENS` | خیر | سقف توکن خروجی؛ پیش‌فرض ۴۰۹۶ |
+| `LLM_MAX_INPUT_CHARS` | خیر | سقف طول متن گزارش برای تحلیل خودکار؛ پیش‌فرض ۱۸۰۰۰۰ |
 
 هرگز توکن را در Issue، PR، اسکرین‌شات یا کد قرار ندهید. `.env` در `.gitignore` است.
 
