@@ -299,16 +299,15 @@ def test_word_to_report(repo, fake_client, tmp_path):
     chat_id, path, caption = fake_client.docs[-1]
     assert chat_id == 1 and path.exists() and path.suffix == ".txt"
     assert "كتب" in caption
-    # پس از فایل‌ها، متن پرامپت آماده و سپس پیشنهاد ادامه فرستاده می‌شود
+    # پس از فایل‌ها، متن پرامپت آمادهٔ کپی ارسال می‌شود
     texts = fake_client.texts()
     prompt = next(t for t in texts if "پژوهشگر قرآن" in t)
     assert "متنی پیوست" in prompt
     assert "«كتب»" in prompt and "«كتاب»" in prompt
     assert "قرآن را با قرآن" in prompt
     assert len(prompt) <= 4000
-    hint_message = texts[-1]
-    assert "پیشنهاد ادامهٔ بررسی" in hint_message
-    assert "آیهٔ مشترک" in hint_message
+    assert "سه واژه" in prompt
+    assert "مترادف" in prompt and "متضاد" in prompt
 
 
 def test_prompt_builder_is_root_specific():

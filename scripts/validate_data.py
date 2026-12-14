@@ -64,10 +64,6 @@ def main():
         bad_loose = conn.execute(
             "SELECT COUNT(*) FROM words WHERE norm_loose != REPLACE(norm, 'ء', '')").fetchone()[0]
         check(bad_loose == 0, f"{bad_loose} واژه norm_loose ناسازگار دارد")
-    indexes = {r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='index'")}
-    check("idx_segments_root_ayah" in indexes,
-          "ایندکس idx_segments_root_ayah نیست (prepare_data را دوباره اجرا کنید)")
     roots = conn.execute("SELECT COUNT(DISTINCT root) FROM segments WHERE root != ''").fetchone()[0]
     no_root = conn.execute("SELECT COUNT(*) FROM segments WHERE root = ''").fetchone()[0]
     # سگمنت‌های اسم و فعل باید تقریباً همگی ریشه داشته باشند؛

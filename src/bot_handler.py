@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from .search_service import search_root
-from .report_generator import generate_report_parts, pes_num
+from .report_generator import generate_report_parts
 from .prompt_builder import build_chat_prompt
 from .bale_api import IncomingMessage
 from .llm_client import LLMError, split_message
@@ -68,18 +68,6 @@ MSG_ANALYZE_FAILED = "تحلیل هوشمند ناموفق بود: {err}"
 
 ANALYZE_COMMANDS = {"/analyze", "/تحلیل", "/تحليل"}
 LAST_REPORT_LIMIT = 500
-
-
-def render_hint_message(hints) -> str:
-    """پیام کوتاه پیشنهاد ادامهٔ بررسی برای کاربر."""
-    lines = ["پیشنهاد ادامهٔ بررسی (فقط بر اساس هم‌نشینی در قرآن):"]
-    for i, hint in enumerate(hints, start=1):
-        lemma = f" ({hint.lemma})" if hint.lemma else ""
-        lines.append(
-            f"{pes_num(i)}. «{hint.root}»{lemma} — "
-            f"{pes_num(hint.shared_verses)} آیهٔ مشترک — نمونه {hint.example}")
-    lines.append("برای بررسی هر کدام، همان واژه را به ربات بفرستید.")
-    return "\n".join(lines)
 
 
 class BotHandler:
@@ -298,13 +286,6 @@ class BotHandler:
             self.client.send_message(chat_id, prompt)
         except Exception:
             log.exception("ارسال متن پرامپت شکست خورد (فایل قبلاً ارسال شده است)")
-
-        # پیشنهاد ادامهٔ بررسی (بر پایهٔ هم‌نشینی در قرآن)
-        if bundle.hints:
-            try:
-                self.client.send_message(chat_id, render_hint_message(bundle.hints))
-            except Exception:
-                log.exception("ارسال پیشنهاد ادامهٔ بررسی شکست خورد")
 
         # پرامپت تک‌فایلی برای /analyze؛ آنجا کل متن در یک درخواست می‌رود.
         analyze_prompt = prompt if total == 1 else build_chat_prompt(

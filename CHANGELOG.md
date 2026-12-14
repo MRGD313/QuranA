@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-15
+
+### Changed
+
+- The chat prompt now asks the chatbot to end with a section «سه واژه برای
+  مطالعهٔ بیشتر» naming up to three Quranic words that are synonymous,
+  complementary or antonymous to the searched root, with a sample «سوره:آیه»
+  reference and no analysis — so the user can ask the bot about them later.
+
+### Removed
+
+- Bot-computed co-occurrence suggestions: the report's «پیشنهاد ادامهٔ پژوهش»
+  section, the extra bot hint message, `src/semantic_hints.py` and the
+  `segments(root, surah, ayah)` index are removed. The bot no longer computes
+  or sends any suggestions itself.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

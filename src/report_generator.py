@@ -15,13 +15,12 @@
 """
 import hashlib
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from config import (QURAN_TEXT_SOURCE, MORPHOLOGY_SOURCE, REPORTS_DIR,
                     REPORT_PART_MAX_CHARS)
-from .semantic_hints import suggest_related_roots
 
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30))
 WIDTH = 60
@@ -112,35 +111,8 @@ def _forms_items(result: dict, budget: int) -> list:
     return items
 
 
-def _suggestion_block(hints: list) -> str:
-    """پیشنهاد ادامهٔ پژوهش؛ کاملاً برگرفته از همنشینی در قرآن."""
-    if not hints:
-        return ""
-    lines = [
-        _line("-"),
-        "پیشنهاد ادامهٔ پژوهش (بر اساس هم‌نشینی در آیات این گزارش)",
-        _line("-"),
-        "",
-    ]
-    for i, hint in enumerate(hints, start=1):
-        lemma = f" (مدخل نمونه: {hint.lemma})" if hint.lemma else ""
-        lines.append(
-            f"{pes_num(i)}. ریشه «{hint.root}»{lemma} — "
-            f"{pes_num(hint.shared_verses)} آیهٔ مشترک با این ریشه؛ "
-            f"این ریشه در {pes_num(hint.total_verses)} آیهٔ قرآن آمده است — "
-            f"نمونه: سوره {hint.example_surah}، آیه {hint.example_ayah}")
-    lines += [
-        "",
-        "این پیشنهادها فقط از هم‌نشینی آماری در خود قرآن ساخته شده‌اند، نه از "
-        "فهرست مترادف/متضاد بیرونی یا حدس مدل زبانی.",
-        "برای بررسی هر کدام، همان واژه یا ریشه را به ربات بفرستید.",
-        "",
-    ]
-    return "\n".join(lines) + "\n"
-
-
-def _stats_block(result: dict, hints: list = None) -> str:
-    """آمار نهایی، پیشنهاد ادامه و منابع؛ به آخرین آیهٔ گزارش چسبانده می‌شود."""
+def _stats_block(result: dict) -> str:
+    """آمار نهایی و منابع؛ به آخرین آیهٔ گزارش چسبانده می‌شود."""
     return (
         _line("-") + "\n"
         "آمار نهایی\n"
@@ -150,7 +122,6 @@ def _stats_block(result: dict, hints: list = None) -> str:
         f"تعداد رخدادهای صرفی: {result['lexical_events']}\n"
         f"تعداد آیات یکتا: {result['unique_ayahs']}\n"
         "\n"
-        + _suggestion_block(hints or [])
         + _line("-") + "\n"
         "منابع و محدودیت‌ها\n"
         + _line("-") + "\n"
@@ -166,7 +137,7 @@ def _stats_block(result: dict, hints: list = None) -> str:
     )
 
 
-def _verse_items(result: dict, repo, hints: list = None) -> list:
+def _verse_items(result: dict, repo) -> list:
     """هر آیه یک بلوک اتمی؛ تیتر بخش به اولین بلوک چسبیده است."""
     root = result["root"]
     items = []
@@ -190,8 +161,8 @@ def _verse_items(result: dict, repo, hints: list = None) -> list:
             heading_done = True
         items.append(_Item(text, group.surah, group.ayah))
     if items:
-        # آمار، پیشنهاد ادامه و منابع همیشه در آخرین بلوک آیات می‌مانند.
-        items[-1].text += _stats_block(result, hints)
+        # آمار و منابع همیشه در آخرین بلوک آیات می‌مانند.
+        items[-1].text += _stats_block(result)
     return items
 
 
@@ -298,7 +269,6 @@ class ReportBundle:
     report_id: str
     total_parts: int
     unique_ayahs: int
-    hints: list = field(default_factory=list)
 
     @property
     def single(self) -> bool:
@@ -307,8 +277,7 @@ class ReportBundle:
 
 # ---------------- API ----------------
 def generate_report_parts(root: str, input_word: str, normalized: str, result: dict,
-                          repo, out_dir: Path = None, max_chars: int = None,
-                          hints: list = None) -> ReportBundle:
+                          repo, out_dir: Path = None, max_chars: int = None) -> ReportBundle:
     """تولید گزارش؛ اگر از سقف نویسه بیشتر شود، چند فایل بخش‌بندی‌شده می‌سازد."""
     out_dir = Path(out_dir) if out_dir else REPORTS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -319,14 +288,7 @@ def generate_report_parts(root: str, input_word: str, normalized: str, result: d
     lemma = repo.lemma_example(root) or ""
 
     budget = max(2000, limit - _PART_OVERHEAD)
-    if hints is None:
-        try:
-            hints = suggest_related_roots(repo, root)
-        except Exception:
-            # پیشنهادها بخش اختیاری‌اند و نباید تولید گزارش را بشکنند.
-            hints = []
-    hints = list(hints or [])
-    verse_items = _verse_items(result, repo, hints)
+    verse_items = _verse_items(result, repo)
     assert verse_items, "گزارش خالی است"
 
     texts = []
@@ -348,7 +310,7 @@ def generate_report_parts(root: str, input_word: str, normalized: str, result: d
         path.write_bytes(text.encode("utf-8"))
         paths.append(path)
     return ReportBundle(paths=paths, report_id=report_id, total_parts=total,
-                        unique_ayahs=result.get("unique_ayahs", 0), hints=hints)
+                        unique_ayahs=result.get("unique_ayahs", 0))
 
 
 def generate_report(root: str, input_word: str, normalized: str, result: dict,

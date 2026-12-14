@@ -170,7 +170,7 @@ def main():
         PRIMARY KEY (surah, ayah, word_pos, seg_pos));
     CREATE INDEX idx_words_norm ON words(norm);
     CREATE INDEX idx_words_norm_loose ON words(norm_loose);
-    CREATE INDEX idx_segments_root_ayah ON segments(root, surah, ayah);
+    CREATE INDEX idx_segments_root ON segments(root);
     CREATE INDEX idx_segments_word ON segments(surah, ayah, word_pos);
     """)
     conn.executemany("INSERT INTO surahs VALUES (?,?,?,?,?,?)",

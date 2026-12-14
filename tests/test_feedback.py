@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""آزمون‌های پیشنهاد واژه‌های هم‌نشین و لاگ فعالیت کانال."""
+"""آزمون‌های لاگ فعالیت کانال، شناسهٔ گفت‌وگو و کانال."""
 import sys
 from pathlib import Path
 
@@ -10,48 +10,6 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from src.activity_log import ActivityLogger, MAX_TEXT_CHARS
 from src.bale_api import IncomingMessage, iter_messages
 from src.bot_handler import BotHandler, MSG_PRIVACY
-from src.report_generator import generate_report
-from src.search_service import search_root
-from src.semantic_hints import MAX_CANDIDATE_TOTAL, suggest_related_roots
-
-
-# ---------------- پیشنهاد ادامهٔ پژوهش ----------------
-def test_hints_are_quran_only_and_cited(repo):
-    hints = suggest_related_roots(repo, "كتب", limit=3)
-    assert len(hints) == 3
-    assert all(h.root and h.root != "كتب" for h in hints)
-    assert all(h.shared_verses >= 3 for h in hints)
-    assert all(h.total_verses <= MAX_CANDIDATE_TOTAL for h in hints)
-    assert all(1 <= h.example_surah <= 114 and h.example_ayah >= 1 for h in hints)
-    # همان مجموعه در فراخوانی دوم (کش) یکسان است
-    assert [h.root for h in suggest_related_roots(repo, "كتب")] == [h.root for h in hints]
-
-
-def test_hints_exclude_self_and_unknown(repo):
-    assert suggest_related_roots(repo, "زقشنف") == []
-    for hint in suggest_related_roots(repo, "سجد"):
-        assert hint.root != "سجد"
-
-
-def test_report_contains_hint_section(repo, tmp_path):
-    result = search_root("كتب", repo)
-    path = generate_report("كتب", "كتاب", "كتاب", result, repo, out_dir=tmp_path)
-    text = path.read_text(encoding="utf-8")
-    assert "پیشنهاد ادامهٔ پژوهش" in text
-    assert "هم‌نشینی آماری" in text
-    for hint in suggest_related_roots(repo, "كتب"):
-        assert f"ریشه «{hint.root}»" in text
-        assert f"سوره {hint.example_surah}، آیه {hint.example_ayah}" in text
-
-
-def test_bot_sends_hint_message_after_prompt(repo, fake_client, tmp_path):
-    h = BotHandler(fake_client, repo, out_dir=tmp_path)
-    h.handle_update(40, 1, "كتاب")
-    texts = fake_client.texts()
-    assert any("پژوهشگر قرآن" in t for t in texts)
-    hints = [t for t in texts if "پیشنهاد ادامهٔ بررسی" in t]
-    assert len(hints) == 1
-    assert "همان واژه را به ربات بفرستید" in hints[0]
 
 
 # ---------------- لاگ فعالیت ----------------

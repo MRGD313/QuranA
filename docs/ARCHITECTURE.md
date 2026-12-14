@@ -24,8 +24,7 @@ bot_handler.handle_update
    │     ├─ گروه‌بندی بر اساس (سوره، آیه) و حذف تکرار
    │     └─ مرتب‌سازی و محاسبه آمار
    ├─ report_generator.generate_report_parts → یک یا چند فایل UTF-8
-   │     ├─ بخش‌بندی «k از n» با شناسهٔ مشترک و خط پایان یکتا
-   │     └─ semantic_hints.suggest_related_roots → سه ریشهٔ هم‌نشین با مستند
+   │     └─ بخش‌بندی «k از n» با شناسهٔ مشترک و خط پایان یکتا
    ├─ prompt_builder.build_chat_prompt → متن پرامپت آمادهٔ کپی (آگاه به بخش‌ها)
    ├─ activity_log.ActivityLogger → (اختیاری) خلاصهٔ فعالیت به کانال بله
    └─ bale_api.sendDocument + sendMessage
@@ -50,9 +49,8 @@ bot_handler.handle_update
   - `norm_loose` همان فرم بدون همزهٔ مستقل `ء` (تطبیق تحمل‌پذیر همزه)
 - `segments(surah, ayah, word_pos, seg_pos, buck, tag, lemma, lemma_norm, root, features)`
 
-ایندکس‌ها روی `words.norm`، `words.norm_loose`، `segments(root, surah, ayah)` و
-`segments(surah, ayah, word_pos)` قرار دارند؛ ایندکس مرکب ریشه برای شمارش
-آیات مشترک (پیشنهاد واژه‌های هم‌نشین) لازم است.
+ایندکس‌ها روی `words.norm`، `words.norm_loose`، `segments.root` و
+`segments(surah, ayah, word_pos)` قرار دارند.
 
 ## هم‌ترازی متن و صرف
 
