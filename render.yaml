@@ -21,3 +21,9 @@ services:
         sync: false
       - key: LLM_MODEL
         value: deepseek-ai/deepseek-v4.1-flash
+      - key: ACTIVITY_LOG_CHAT_ID
+        sync: false
+      - key: ACTIVITY_LOG_IDENTIFIERS
+        value: hash
+      - key: ACTIVITY_LOG_HASH_SALT
+        generateValue: true

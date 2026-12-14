@@ -16,8 +16,10 @@ from config import (
     BALE_TOKEN, DB_PATH, APP_NAME, APP_VERSION,
     LLM_API_KEY, LLM_API_BASE, LLM_MODEL, LLM_TIMEOUT,
     LLM_MAX_TOKENS, LLM_MAX_INPUT_CHARS,
+    ACTIVITY_LOG_CHAT_ID, ACTIVITY_LOG_IDENTIFIERS, ACTIVITY_LOG_HASH_SALT,
 )
-from src.bale_api import BaleClient, iter_text_messages, redact_secret_url
+from src.activity_log import ActivityLogger
+from src.bale_api import BaleClient, iter_messages, redact_secret_url
 from src.bot_handler import BotHandler
 from src.llm_client import LLMClient
 from src.quran_repository import QuranRepository
@@ -84,7 +86,16 @@ def main():
     else:
         log.info("تحلیل هوشمند غیرفعال است (NVIDIA_API_KEY تنظیم نشده).")
 
-    handler = BotHandler(client, repo, llm_client=llm_client, async_llm=False)
+    activity = ActivityLogger(client, ACTIVITY_LOG_CHAT_ID,
+                              ACTIVITY_LOG_IDENTIFIERS, ACTIVITY_LOG_HASH_SALT)
+    if activity.ready:
+        log.info("لاگ فعالیت به کانال فعال است (حالت هویت: %s).",
+                 activity.identifiers)
+    else:
+        log.info("لاگ فعالیت به کانال تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی).")
+
+    handler = BotHandler(client, repo, llm_client=llm_client, async_llm=False,
+                         activity=activity)
     log.info("شروع polling. برای خارج شدن Ctrl+C بزنید.")
     try:
         while True:
@@ -95,12 +106,15 @@ def main():
                 import time
                 time.sleep(5)
                 continue
-            for chat_id, message_id, text in iter_text_messages(updates):
-                log.info("پیام از chat=%s: %r", chat_id, text)
-                handler.handle_update(chat_id, message_id, text)
+            for message in iter_messages(updates):
+                log.info("پیام از chat=%s (%s): %r", message.chat_id,
+                         message.chat_type, message.text)
+                handler.handle_update(message.chat_id, message.message_id,
+                                      message.text, meta=message)
     except KeyboardInterrupt:
         log.info("ربات متوقف شد.")
     finally:
+        activity.close()
         repo.close()
 
 

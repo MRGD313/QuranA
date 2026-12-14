@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- Data-only root suggestions: after each report the bot sends up to three
+  co-occurring roots, and the report's last part documents each with its shared
+  verse count, total verse count and one example verse. Ranking is Jaccard
+  similarity over verse sets; only roots with a content word (noun/verb/
+  adjective/proper noun) in the shared verses are eligible, and roots covering
+  more than 800 verses are skipped as uninformative. No external thesaurus,
+  semantic label or model guess is used.
+- Optional activity log to a Bale channel (`ACTIVITY_LOG_CHAT_ID`): Tehran
+  timestamp, chat, message, root, word/verse/part counts, duration and outcome.
+  `/id` returns a chat id and forwarding a channel post to the bot reveals the
+  channel id. Identity modes `none|hash|full` (default `hash`); when logging is
+  enabled, `/start` prints a privacy notice.
+- `segments(root, surah, ayah)` index with a data-validation check, cutting
+  co-occurrence lookups to roughly 10–40 ms (previously seconds).
+
+### Changed
+
+- The chat prompt now points to the report's «پیشنهاد ادامهٔ پژوهش» section and
+  forbids suggesting words from outside the attached file.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

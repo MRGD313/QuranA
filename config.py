@@ -4,7 +4,7 @@ from pathlib import Path
 
 APP_NAME = "QuranA"
 APP_NAME_FA = "قرآنا"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -60,6 +60,18 @@ LLM_MODEL = (
 LLM_TIMEOUT = _int_env("LLM_TIMEOUT", 120)
 LLM_MAX_TOKENS = _int_env("LLM_MAX_TOKENS", 4096)
 LLM_MAX_INPUT_CHARS = _int_env("LLM_MAX_INPUT_CHARS", 180000)
+
+# ---------- لاگ فعالیت در کانال بله (اختیاری؛ پیش‌فرض خاموش) ----------
+# ACTIVITY_LOG_CHAT_ID: شناسهٔ عددی کانال (مثل -100...) یا @username عمومی.
+# ACTIVITY_LOG_IDENTIFIERS: none | hash | full
+#   hash (پیش‌فرض): شناسهٔ کاربر هش می‌شود؛ یوزرنیم/نام ثبت نمی‌شود.
+#   full: یوزرنیم و شناسهٔ کاربر هم ثبت می‌شود؛ فقط برای کانال خصوصی و با
+#         اطلاع کاربران استفاده کنید.
+ACTIVITY_LOG_CHAT_ID = (os.environ.get("ACTIVITY_LOG_CHAT_ID") or "").strip()
+ACTIVITY_LOG_IDENTIFIERS = (
+    os.environ.get("ACTIVITY_LOG_IDENTIFIERS") or "hash"
+).strip().lower()
+ACTIVITY_LOG_HASH_SALT = (os.environ.get("ACTIVITY_LOG_HASH_SALT") or "").strip()
 
 POLL_TIMEOUT = 30
 REPORT_DIR_MAX_AGE_DAYS = 7

@@ -37,8 +37,11 @@ load_dotenv()
 from config import (APP_NAME, APP_VERSION, BALE_TOKEN, DB_PATH, PORT,
                     PUBLIC_BASE_URL, WEBHOOK_PATH_PREFIX, WEBHOOK_SECRET,
                     LLM_API_KEY, LLM_API_BASE, LLM_MODEL, LLM_TIMEOUT,
-                    LLM_MAX_TOKENS, LLM_MAX_INPUT_CHARS)
-from src.bale_api import BaleClient, iter_text_messages, redact_secret_url
+                    LLM_MAX_TOKENS, LLM_MAX_INPUT_CHARS,
+                    ACTIVITY_LOG_CHAT_ID, ACTIVITY_LOG_IDENTIFIERS,
+                    ACTIVITY_LOG_HASH_SALT)
+from src.activity_log import ActivityLogger
+from src.bale_api import BaleClient, iter_messages, redact_secret_url
 from src.bot_handler import BotHandler
 from src.llm_client import LLMClient
 from src.quran_repository import QuranRepository
@@ -81,9 +84,11 @@ class WebhookApp:
                 self._seen[update_id] = time.time()
                 while len(self._seen) > SEEN_LIMIT:
                     self._seen.pop(next(iter(self._seen)), None)
-        for chat_id, message_id, text in iter_text_messages([update]):
-            log.info("پیام از chat=%s: %r", chat_id, text)
-            self.handler.handle_update(chat_id, message_id, text)
+        for message in iter_messages([update]):
+            log.info("پیام از chat=%s (%s): %r", message.chat_id,
+                     message.chat_type, message.text)
+            self.handler.handle_update(message.chat_id, message.message_id,
+                                       message.text, meta=message)
         return True
 
     # ---------- مسیریابی ----------
@@ -202,8 +207,16 @@ def main() -> int:
         log.info("تحلیل هوشمند فعال است — مدل: %s", llm_client.model)
     else:
         log.info("تحلیل هوشمند غیرفعال است (NVIDIA_API_KEY تنظیم نشده).")
+    activity = ActivityLogger(client, ACTIVITY_LOG_CHAT_ID,
+                              ACTIVITY_LOG_IDENTIFIERS, ACTIVITY_LOG_HASH_SALT)
+    if activity.ready:
+        log.info("لاگ فعالیت به کانال فعال است (حالت هویت: %s).",
+                 activity.identifiers)
+    else:
+        log.info("لاگ فعالیت به کانال تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی).")
     app = WebhookApp(
-        BotHandler(client, repo, llm_client=llm_client, async_llm=True),
+        BotHandler(client, repo, llm_client=llm_client, async_llm=True,
+                   activity=activity),
         secret=WEBHOOK_SECRET,
     )
 
@@ -226,6 +239,7 @@ def main() -> int:
         log.info("سرور متوقف شد.")
     finally:
         server.server_close()
+        activity.close()
         repo.close()
     return 0
 

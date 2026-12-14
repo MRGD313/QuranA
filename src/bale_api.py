@@ -15,12 +15,34 @@ API سرور بله سازگار است) تأیید شد. base_url = https://tap
 """
 import logging
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
 log = logging.getLogger(__name__)
+
+
+@dataclass
+class IncomingMessage:
+    """پیام دریافتی با فرادادهٔ لازم برای پاسخ و ثبت فعالیت."""
+    chat_id: int
+    message_id: int = None
+    text: str = ""
+    chat_type: str = "private"
+    chat_title: str = ""
+    user_id: int = None
+    username: str = ""
+    first_name: str = ""
+    last_name: str = ""
+    forward_chat_id: int = None
+    forward_chat_title: str = ""
+    forward_chat_username: str = ""
+
+    def user(self) -> dict:
+        return {"id": self.user_id, "username": self.username,
+                "first_name": self.first_name, "last_name": self.last_name}
 
 
 def redact_secret_url(url: str, path_prefix: str = "/hook") -> str:
@@ -138,14 +160,39 @@ class BaleClient:
         return self._call("getMe", http_method="GET")
 
 
-def iter_text_messages(updates):
-    """استخراج پیام‌های متن از بسته updates. پیام‌های بدون متن نادیده گرفته می‌شوند."""
+def iter_messages(updates):
+    """استخراج پیام‌های دریافتی (خصوصی، گروه، کانال) با فرادادهٔ کامل.
+
+    ``channel_post`` هم بررسی می‌شود؛ اگر بله آن را نفرستد، بی‌اثر است.
+    """
     for u in updates:
-        msg = u.get("message") or u.get("edited_message")
+        msg = (u.get("message") or u.get("edited_message")
+               or u.get("channel_post") or u.get("edited_channel_post"))
         if not msg:
             continue
         chat = msg.get("chat") or {}
         chat_id = chat.get("id")
-        text = msg.get("text") or ""
-        if chat_id is not None:
-            yield chat_id, msg.get("message_id"), text.strip()
+        if chat_id is None:
+            continue
+        frm = msg.get("from") or {}
+        fwd = msg.get("forward_from_chat") or {}
+        yield IncomingMessage(
+            chat_id=chat_id,
+            message_id=msg.get("message_id"),
+            text=(msg.get("text") or "").strip(),
+            chat_type=chat.get("type") or "private",
+            chat_title=chat.get("title") or "",
+            user_id=frm.get("id"),
+            username=(frm.get("username") or "").strip(),
+            first_name=(frm.get("first_name") or "").strip(),
+            last_name=(frm.get("last_name") or "").strip(),
+            forward_chat_id=fwd.get("id"),
+            forward_chat_title=fwd.get("title") or "",
+            forward_chat_username=(fwd.get("username") or "").strip(),
+        )
+
+
+def iter_text_messages(updates):
+    """سازگاری عقب‌رو: فقط (chat_id, message_id, text) را برمی‌گرداند."""
+    for m in iter_messages(updates):
+        yield m.chat_id, m.message_id, m.text
