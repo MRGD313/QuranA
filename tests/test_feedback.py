@@ -42,7 +42,17 @@ def test_activity_full_identifiers():
     assert "@ali" in text and "id 9" in text and "علی" in text
     assert "ریشه «كتب»" in text and "۳ بخش" not in text and "3 بخش" in text
     assert "420 ms" in text
-    assert "2026-12" in text or "2027-" in text  # تاریخ تهران
+    assert "زمان (تهران):" in text and ("2026-" in text or "2027-" in text)
+    assert logger.last_ok is True and logger.last_error == ""
+
+
+def test_activity_default_includes_username():
+    client = _CaptureClient()
+    logger = ActivityLogger(client, "123", background=False)
+    assert logger.identifiers == "full"
+    logger.log(**_log_line())
+    assert "@ali" in client.sent[0][1]
+    assert "id 9" in client.sent[0][1]
 
 
 def test_activity_hash_hides_username():
@@ -66,6 +76,8 @@ def test_activity_truncates_and_never_raises():
     logger = ActivityLogger(client, "123", identifiers="full", background=False)
     logger.log(**_log_line(text="ا" * (MAX_TEXT_CHARS + 50)))  # نباید استثنا بدهد
     assert client.sent == []
+    assert logger.last_ok is False and "RuntimeError" in logger.last_error
+    assert logger.announce("تست") is False
 
     empty = ActivityLogger(_CaptureClient(), "", background=False)
     assert not empty.ready

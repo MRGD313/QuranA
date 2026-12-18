@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-18
+
+### Changed
+
+- Activity log identifiers default to `full` (username, name, user id), as
+  requested for the owner's log channel; `hash` and `none` remain available.
+  The log line now labels Tehran time (`زمان (تهران): ...`) and keeps up to 500
+  characters of the incoming message.
+- Log sending is synchronous and records `last_ok`/`last_error`; on startup the
+  bot sends a test message «لاگ فعالیت فعال شد» to the configured channel.
+- `/healthz` exposes `activity_log`, `activity_ok` and `activity_error` (short
+  error description without the token) so channel logging can be verified
+  without reading server logs.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed

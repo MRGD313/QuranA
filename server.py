@@ -97,9 +97,13 @@ class WebhookApp:
         path = (path or "/").split("?", 1)[0].rstrip("/") or "/"
 
         if method == "GET" and path == "/healthz":
+            act = getattr(self.handler, "activity", None)
             return 200, {"ok": True, "service": APP_NAME, "version": APP_VERSION,
                          "commit": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7],
-                         "uptime_s": round(time.time() - self.started_at, 1)}
+                         "uptime_s": round(time.time() - self.started_at, 1),
+                         "activity_log": bool(act and act.ready),
+                         "activity_ok": bool(act and getattr(act, "last_ok", False)),
+                         "activity_error": (getattr(act, "last_error", "") if act else "")[:120]}
 
         if method == "GET" and path == "/":
             return 200, {"ok": True, "service": APP_NAME, "version": APP_VERSION,
@@ -212,8 +216,12 @@ def main() -> int:
     if activity.ready:
         log.info("لاگ فعالیت به کانال فعال است (حالت هویت: %s).",
                  activity.identifiers)
+        if not activity.announce(f"QuranA v{APP_VERSION} — لاگ فعالیت فعال شد."):
+            log.error("ارسال پیام آزمایشی به کانال لاگ ناموفق بود: %s",
+                      activity.last_error)
     else:
-        log.info("لاگ فعالیت به کانال تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی).")
+        log.warning("لاگ فعالیت تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی)؛ "
+                    "برای فعال‌سازی شناسهٔ کانال را در متغیرهای محیطی بگذارید.")
     app = WebhookApp(
         BotHandler(client, repo, llm_client=llm_client, async_llm=True,
                    activity=activity),

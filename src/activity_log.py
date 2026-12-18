@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 log = logging.getLogger(__name__)
 
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30))
-MAX_TEXT_CHARS = 160
+MAX_TEXT_CHARS = 500
 MAX_QUEUE = 500
 MODES = ("none", "hash", "full")
 
@@ -51,14 +51,16 @@ def _clean(text: str) -> str:
 class ActivityLogger:
     """قالب‌بندی و ارسال لاگ فعالیت؛ بدون افشای توکن."""
 
-    def __init__(self, client, chat_id, identifiers: str = "hash", salt: str = "",
-                 background: bool = True):
+    def __init__(self, client, chat_id, identifiers: str = "full", salt: str = "",
+                 background: bool = False):
         self.client = client
         self.chat_id = str(chat_id or "").strip()
-        self.identifiers = (identifiers or "hash").strip().lower()
+        self.identifiers = (identifiers or "full").strip().lower()
         if self.identifiers not in MODES:
-            self.identifiers = "hash"
+            self.identifiers = "full"
         self.salt = salt or ""
+        self.last_error = ""
+        self.last_ok = False
         self._queue = queue.Queue(maxsize=MAX_QUEUE) if background else None
         self._closed = False
         self._thread = None
@@ -70,6 +72,12 @@ class ActivityLogger:
     @property
     def ready(self) -> bool:
         return bool(self.chat_id)
+
+    def announce(self, text: str) -> bool:
+        """پیام راه‌اندازی/آزمایش کانال را همگام می‌فرستد و نتیجه را برمی‌گرداند."""
+        if not self.ready:
+            return False
+        return self._send(text)
 
     # ---------- عمومی ----------
     def log(self, **fields):
@@ -108,7 +116,7 @@ class ActivityLogger:
         now = datetime.now(TEHRAN_TZ)
         lines = [
             "QuranA — فعالیت",
-            now.strftime("%Y-%m-%d %H:%M:%S") + " (+03:30)",
+            "زمان (تهران): " + now.strftime("%Y-%m-%d %H:%M:%S"),
         ]
         who = self._identify(user, chat_id)
         if who:
@@ -160,12 +168,20 @@ class ActivityLogger:
         return "#" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:8]
 
     # ---------- ارسال ----------
-    def _send(self, text: str):
+    def _send(self, text: str) -> bool:
         try:
             self.client.send_message(self.chat_id, text)
         except Exception as exc:
-            # فقط نوع خطا؛ متن استثنا ممکن است آدرس حاوی توکن داشته باشد.
-            log.warning("ارسال لاگ فعالیت به کانال ناموفق بود: %s", type(exc).__name__)
+            # فقط نوع/پیام کوتاه خطا؛ متن کامل استثنا ممکن است آدرس حاوی توکن داشته باشد.
+            detail = getattr(exc, "description", "") or ""
+            self.last_error = (type(exc).__name__ +
+                               (": " + str(detail)[:120] if detail else ""))
+            self.last_ok = False
+            log.warning("ارسال لاگ فعالیت به کانال ناموفق بود: %s", self.last_error)
+            return False
+        self.last_error = ""
+        self.last_ok = True
+        return True
 
     def _worker(self):
         while True:

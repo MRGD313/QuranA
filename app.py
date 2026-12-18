@@ -91,8 +91,12 @@ def main():
     if activity.ready:
         log.info("لاگ فعالیت به کانال فعال است (حالت هویت: %s).",
                  activity.identifiers)
+        if not activity.announce(f"QuranA v{APP_VERSION} — لاگ فعالیت فعال شد."):
+            log.error("ارسال پیام آزمایشی به کانال لاگ ناموفق بود: %s",
+                      activity.last_error)
     else:
-        log.info("لاگ فعالیت به کانال تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی).")
+        log.warning("لاگ فعالیت تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی)؛ "
+                    "برای فعال‌سازی شناسهٔ کانال را در متغیرهای محیطی بگذارید.")
 
     handler = BotHandler(client, repo, llm_client=llm_client, async_llm=False,
                          activity=activity)

@@ -24,6 +24,6 @@ services:
       - key: ACTIVITY_LOG_CHAT_ID
         sync: false
       - key: ACTIVITY_LOG_IDENTIFIERS
-        value: hash
+        value: full
       - key: ACTIVITY_LOG_HASH_SALT
         generateValue: true
