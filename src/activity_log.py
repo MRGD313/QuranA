@@ -1,16 +1,12 @@
-"""ثبت خلاصهٔ فعالیت ربات در یک کانال بله (اختیاری، پیش‌فرض خاموش).
+"""ثبت هر پیام دریافتی کاربر در کانال لاگ بله (همیشه روشن).
 
-حریم خصوصی
-----------
-فقط «واژهٔ ارسالی و نتیجهٔ پردازش» ثبت می‌شود، نه تاریخچهٔ گفت‌وگو. حالت
-پیش‌فرض ``hash`` است: شناسهٔ کاربر با نمک هش می‌شود و نام/یوزرنیم ثبت نمی‌شود.
-برای ثبت یوزرنیم، ``ACTIVITY_LOG_IDENTIFIERS=full`` را فقط روی کانال خصوصی و
-با اطلاع کاربران فعال کنید. هرگز توکن یا کلید در متن لاگ نمی‌آید.
+هر پیام خصوصی با زمان تهران، اطلاعات کاربر (نام کاربری/نام/شناسه)، متن پیام و
+نتیجهٔ پردازش به کانالی که در ``ACTIVITY_LOG_CHAT_ID`` تنظیم شده فرستاده می‌شود.
+پاسخ ربات به کاربر ثبت نمی‌شود. هرگز توکن یا کلید در متن لاگ نمی‌آید.
 
-ارسال در پس‌زمینه (صف) انجام می‌شود تا خطای کانال یا کندی شبکه، پاسخ ربات را
-مختل نکند.
+ارسال همگام است تا در حالت webhook از دست نرود؛ خطای کانال فقط در
+``last_error`` و لاگ سرور ثبت می‌شود و پاسخ ربات را مختل نمی‌کند.
 """
-import hashlib
 import logging
 import queue
 import threading
@@ -21,7 +17,6 @@ log = logging.getLogger(__name__)
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30))
 MAX_TEXT_CHARS = 500
 MAX_QUEUE = 500
-MODES = ("none", "hash", "full")
 
 STATUS_LABELS = {
     "": "دریافت شد",
@@ -51,14 +46,9 @@ def _clean(text: str) -> str:
 class ActivityLogger:
     """قالب‌بندی و ارسال لاگ فعالیت؛ بدون افشای توکن."""
 
-    def __init__(self, client, chat_id, identifiers: str = "full", salt: str = "",
-                 background: bool = False):
+    def __init__(self, client, chat_id, background: bool = False):
         self.client = client
         self.chat_id = str(chat_id or "").strip()
-        self.identifiers = (identifiers or "full").strip().lower()
-        if self.identifiers not in MODES:
-            self.identifiers = "full"
-        self.salt = salt or ""
         self.last_error = ""
         self.last_ok = False
         self._queue = queue.Queue(maxsize=MAX_QUEUE) if background else None
@@ -72,12 +62,6 @@ class ActivityLogger:
     @property
     def ready(self) -> bool:
         return bool(self.chat_id)
-
-    def announce(self, text: str) -> bool:
-        """پیام راه‌اندازی/آزمایش کانال را همگام می‌فرستد و نتیجه را برمی‌گرداند."""
-        if not self.ready:
-            return False
-        return self._send(text)
 
     # ---------- عمومی ----------
     def log(self, **fields):
@@ -144,28 +128,21 @@ class ActivityLogger:
         return "\n".join(lines)
 
     def _identify(self, user, chat_id) -> str:
-        if self.identifiers == "none":
-            return ""
         user = user or {}
         uid = user.get("id")
         username = (user.get("username") or "").strip().lstrip("@")
         name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x).strip()
-
-        if self.identifiers == "full":
-            parts = []
-            if username:
-                parts.append("@" + username)
-            if uid is not None:
-                parts.append(f"id {uid}")
-            if not parts:
-                parts.append("ناشناس")
-            who = " ".join(parts)
-            if name:
-                who += " — " + name
-            return who
-
-        seed = f"{self.salt}:{uid if uid is not None else chat_id}"
-        return "#" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:8]
+        parts = []
+        if username:
+            parts.append("@" + username)
+        if uid is not None:
+            parts.append(f"id {uid}")
+        if not parts:
+            parts.append("ناشناس")
+        who = " ".join(parts)
+        if name:
+            who += " — " + name
+        return who
 
     # ---------- ارسال ----------
     def _send(self, text: str) -> bool:

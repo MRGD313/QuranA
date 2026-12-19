@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-19
+
+### Changed
+
+- New, shorter `/start` welcome message with steps and the analysis philosophy:
+  Quran only, Arabic (not translation), and same-root words share one core
+  meaning. The cold-start «first reply may take a minute» sentence is removed.
+  When `/analyze` is available, one line about it is appended.
+- Activity logging is always on for all users: full user info (username, name,
+  user id), Tehran time, message content and outcome are posted to the channel
+  for every private incoming message. The user-facing privacy notice and the
+  `ACTIVITY_LOG_IDENTIFIERS` / `ACTIVITY_LOG_HASH_SALT` options and startup test
+  message are removed; replies are not logged.
+
 ## [0.4.2] - 2026-12-18
 
 ### Changed

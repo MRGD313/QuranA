@@ -23,7 +23,3 @@ services:
         value: deepseek-ai/deepseek-v4.1-flash
       - key: ACTIVITY_LOG_CHAT_ID
         sync: false
-      - key: ACTIVITY_LOG_IDENTIFIERS
-        value: full
-      - key: ACTIVITY_LOG_HASH_SALT
-        generateValue: true

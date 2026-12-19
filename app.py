@@ -16,7 +16,7 @@ from config import (
     BALE_TOKEN, DB_PATH, APP_NAME, APP_VERSION,
     LLM_API_KEY, LLM_API_BASE, LLM_MODEL, LLM_TIMEOUT,
     LLM_MAX_TOKENS, LLM_MAX_INPUT_CHARS,
-    ACTIVITY_LOG_CHAT_ID, ACTIVITY_LOG_IDENTIFIERS, ACTIVITY_LOG_HASH_SALT,
+    ACTIVITY_LOG_CHAT_ID,
 )
 from src.activity_log import ActivityLogger
 from src.bale_api import BaleClient, iter_messages, redact_secret_url
@@ -86,17 +86,11 @@ def main():
     else:
         log.info("تحلیل هوشمند غیرفعال است (NVIDIA_API_KEY تنظیم نشده).")
 
-    activity = ActivityLogger(client, ACTIVITY_LOG_CHAT_ID,
-                              ACTIVITY_LOG_IDENTIFIERS, ACTIVITY_LOG_HASH_SALT)
+    activity = ActivityLogger(client, ACTIVITY_LOG_CHAT_ID)
     if activity.ready:
-        log.info("لاگ فعالیت به کانال فعال است (حالت هویت: %s).",
-                 activity.identifiers)
-        if not activity.announce(f"QuranA v{APP_VERSION} — لاگ فعالیت فعال شد."):
-            log.error("ارسال پیام آزمایشی به کانال لاگ ناموفق بود: %s",
-                      activity.last_error)
+        log.info("لاگ فعالیت به کانال فعال است.")
     else:
-        log.warning("لاگ فعالیت تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی)؛ "
-                    "برای فعال‌سازی شناسهٔ کانال را در متغیرهای محیطی بگذارید.")
+        log.warning("لاگ فعالیت تنظیم نشده است (ACTIVITY_LOG_CHAT_ID خالی).")
 
     handler = BotHandler(client, repo, llm_client=llm_client, async_llm=False,
                          activity=activity)

@@ -9,7 +9,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from src.activity_log import ActivityLogger, MAX_TEXT_CHARS
 from src.bale_api import IncomingMessage, iter_messages
-from src.bot_handler import BotHandler, MSG_PRIVACY
+from src.bot_handler import BotHandler, MSG_START
 
 
 # ---------------- لاگ فعالیت ----------------
@@ -34,7 +34,7 @@ def _log_line(**overrides):
 
 def test_activity_full_identifiers():
     client = _CaptureClient()
-    logger = ActivityLogger(client, "-100123", identifiers="full", background=False)
+    logger = ActivityLogger(client, "-100123", background=False)
     logger.log(**_log_line())
     assert len(client.sent) == 1
     chat_id, text = client.sent[0]
@@ -46,52 +46,57 @@ def test_activity_full_identifiers():
     assert logger.last_ok is True and logger.last_error == ""
 
 
-def test_activity_default_includes_username():
+def test_activity_always_includes_username():
     client = _CaptureClient()
     logger = ActivityLogger(client, "123", background=False)
-    assert logger.identifiers == "full"
     logger.log(**_log_line())
     assert "@ali" in client.sent[0][1]
     assert "id 9" in client.sent[0][1]
 
 
-def test_activity_hash_hides_username():
-    client = _CaptureClient()
-    logger = ActivityLogger(client, "123", identifiers="hash", salt="s", background=False)
-    logger.log(**_log_line())
-    text = client.sent[0][1]
-    assert "کاربر: #" in text
-    assert "@ali" not in text and "id 9" not in text
-
-
-def test_activity_none_has_no_user_line():
-    client = _CaptureClient()
-    logger = ActivityLogger(client, "123", identifiers="none", background=False)
-    logger.log(**_log_line())
-    assert "کاربر:" not in client.sent[0][1]
-
-
 def test_activity_truncates_and_never_raises():
     client = _CaptureClient(fail=True)
-    logger = ActivityLogger(client, "123", identifiers="full", background=False)
+    logger = ActivityLogger(client, "123", background=False)
     logger.log(**_log_line(text="ا" * (MAX_TEXT_CHARS + 50)))  # نباید استثنا بدهد
     assert client.sent == []
     assert logger.last_ok is False and "RuntimeError" in logger.last_error
-    assert logger.announce("تست") is False
 
     empty = ActivityLogger(_CaptureClient(), "", background=False)
     assert not empty.ready
     empty.log(**_log_line())  # no-op
 
 
-def test_handler_logs_activity_and_privacy(repo, fake_client, tmp_path):
+def test_welcome_message_has_philosophy_and_no_slow_note(repo, fake_client, tmp_path):
+    h = BotHandler(fake_client, repo, out_dir=tmp_path)
+    h.handle_update(50, 1, "/start")
+    # فقط یک پیام خوش‌آمد؛ بدون پیام جداگانهٔ لاگ/حریم خصوصی
+    assert fake_client.texts() == [MSG_START]
+    for phrase in ["فقط قرآن", "عربی، نه ترجمه", "هم‌ریشه‌ها هم‌محورند",
+                   "منابع رسمی قرآن"]:
+        assert phrase in MSG_START
+    assert "یک دقیقه" not in MSG_START
+    assert "ثبت می‌شود" not in MSG_START and "لاگ" not in MSG_START
+
+
+def test_welcome_adds_analyze_line_when_llm_ready(repo, fake_client, tmp_path):
+    class _ReadyLLM:
+        ready = True
+
+    h = BotHandler(fake_client, repo, out_dir=tmp_path, llm_client=_ReadyLLM())
+    h.handle_update(50, 1, "/start")
+    assert fake_client.last_text().startswith(MSG_START)
+    assert "/analyze" in fake_client.last_text()
+
+
+def test_handler_logs_activity_without_user_notice(repo, fake_client, tmp_path):
     log_client = _CaptureClient()
-    activity = ActivityLogger(log_client, "-100999", identifiers="full",
-                             background=False)
+    activity = ActivityLogger(log_client, "-100999")
     h = BotHandler(fake_client, repo, out_dir=tmp_path, activity=activity)
 
     h.handle_update(50, 1, "/start")
-    assert MSG_PRIVACY in fake_client.texts()
+    assert fake_client.texts() == [MSG_START]   # هیچ پیام حریم خصوصی/لاگ به کاربر نمی‌رود
+    # حتی /start هم در کانال لاگ ثبت می‌شود
+    assert log_client.sent and "پیام: «/start»" in log_client.sent[-1][1]
 
     meta = IncomingMessage(chat_id=50, message_id=2, text="كتاب",
                            user_id=77, username="sara", first_name="سارا")
@@ -99,14 +104,14 @@ def test_handler_logs_activity_and_privacy(repo, fake_client, tmp_path):
     assert log_client.sent
     line = log_client.sent[-1][1]
     assert "-100999" == log_client.sent[-1][0]
-    assert "@sara" in line and "«كتاب»" in line
+    assert "@sara" in line and "id 77" in line and "سارا" in line
+    assert "«كتاب»" in line and "زمان (تهران):" in line
     assert "گزارش ارسال شد" in line
 
 
 def test_group_messages_are_not_logged(repo, fake_client, tmp_path):
     log_client = _CaptureClient()
-    activity = ActivityLogger(log_client, "-100999", identifiers="full",
-                              background=False)
+    activity = ActivityLogger(log_client, "-100999")
     h = BotHandler(fake_client, repo, out_dir=tmp_path, activity=activity)
     meta = IncomingMessage(chat_id=-55, message_id=1, text="كتاب",
                            chat_type="group")
