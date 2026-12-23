@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-12-23
+
+### Fixed
+
+- Lemma fallback for word lookup: words that appear in the Quran only in an
+  inflected form but are typed as the dictionary lemma now resolve. E.g.
+  «استکبار» (lemma) matches the Quranic «ٱسْتِكْبَارًا» and resolves to root
+  «كبر» instead of returning «یافت نشد». Added `segments(lemma_norm)` index.
+
 ## [0.4.3] - 2026-12-19
 
 ### Changed

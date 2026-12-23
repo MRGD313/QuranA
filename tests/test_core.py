@@ -124,6 +124,21 @@ def test_root_not_exist(repo):
     assert not res.ok and not res.ambiguity
 
 
+def test_lemma_fallback_resolves_istikbar(repo):
+    """«استکبار» مدخل است و در متن «استكبارًا» آمده؛ باید با مدخل پیدا شود."""
+    res = resolve_roots("استکبار", normalize_word("استکبار"), repo)
+    assert res.ok and not res.ambiguity and res.root == "كبر"
+    result = search_root(res.root, repo)
+    assert result["unique_ayahs"] == 153
+
+
+def test_lemma_fallback_resolves_inflected_lemma(repo):
+    """واژه‌ای که فقط صورت جمع/مصدرش در متن آمده هم با مدخل پیدا شود."""
+    for word in ["استكبار", "استکبار"]:
+        res = resolve_roots(word, normalize_word(word), repo)
+        assert res.ok and res.root == "كبر"
+
+
 @pytest.mark.parametrize("word", ["آیه", "آیة", "آیات", "آيَاتُ", "آیٰت", "ٔایٰت", "الایات"])
 def test_hamza_variants_resolve_to_ayah_root(repo, word):
     """همزهٔ مستقل/ترکیبی و املای فارسی نباید باعث «یافت نشد» شوند."""

@@ -15,6 +15,7 @@ bot_handler.handle_update
    ├─ normalize_word  (حذف اعراب، یکسان‌سازی الف/همزه/ة/ى)
    ├─ morphology.resolve_roots
    │     ├─ واژه‌های قرآنی با همان فرم نرمال
+   │     ├─ در صورت نیافتن: تطبیق با مدخل (lemma) نرمال‌شده
    │     └─ تطبیق مستقیم با ریشه‌های ثبت‌شده
    │           ├─ یک ریشه  → ادامه
    │           └─ چند ریشه → نمایش گزینه‌ها و انتظار انتخاب عددی
@@ -49,8 +50,8 @@ bot_handler.handle_update
   - `norm_loose` همان فرم بدون همزهٔ مستقل `ء` (تطبیق تحمل‌پذیر همزه)
 - `segments(surah, ayah, word_pos, seg_pos, buck, tag, lemma, lemma_norm, root, features)`
 
-ایندکس‌ها روی `words.norm`، `words.norm_loose`، `segments.root` و
-`segments(surah, ayah, word_pos)` قرار دارند.
+ایندکس‌ها روی `words.norm`، `words.norm_loose`، `segments.root`،
+`segments(lemma_norm)` و `segments(surah, ayah, word_pos)` قرار دارند.
 
 ## هم‌ترازی متن و صرف
 

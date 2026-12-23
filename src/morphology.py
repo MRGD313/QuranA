@@ -97,6 +97,26 @@ def resolve_roots(input_word: str, normalized_word: str, repo) -> RootResolution
                     hint="اگر منظور «آیت/آیه» است",
                 ))
 
+    # روش ۲.۵: اگر فرم نرمال ورودی با هیچ واژهٔ قرآنی نخواند، مدخل (lemma)
+    # را امتحان کن؛ مثلاً «استکبار» (مدخل) در قرآن «استكبارا» آمده است.
+    if not options:
+        lemma_rows = repo.lemmas_by_lemma_norm(normalized_word)
+        lemma_roots = {}
+        for r in lemma_rows:
+            root_norm = r["root"] if isinstance(r["root"], str) else ""
+            if not root_norm:
+                continue
+            info = lemma_roots.setdefault(root_norm, set())
+            info.add(r["arabic"])
+        for root_norm, stems in lemma_roots.items():
+            occ = repo.occurrences_of_root(root_norm)
+            options.append(RootOption(
+                root=root_norm,
+                stem_count=len(stems),
+                occurrence_count=len(occ),
+                sample_words=sorted(stems)[:4],
+            ))
+
     if not options:
         return res  # ok=False
 

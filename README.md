@@ -2,12 +2,12 @@
 
 [![CI](https://github.com/MRGD313/QuranA/actions/workflows/ci.yml/badge.svg)](https://github.com/MRGD313/QuranA/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![release](https://img.shields.io/badge/release-v0.4.3-orange.svg)](https://github.com/MRGD313/QuranA/releases/tag/v0.4.3)
+[![release](https://img.shields.io/badge/release-v0.4.4-orange.svg)](https://github.com/MRGD313/QuranA/releases/tag/v0.4.4)
 
 **QuranA** یک ربات اوپن‌سورس برای پیام‌رسان بله است: یک واژهٔ عربی می‌فرستید،
 ریشهٔ صرفی آن از Quranic Arabic Corpus استخراج می‌شود، واژه‌های قرآنی هم‌ریشه
 پیدا می‌شوند و متن کامل آیات از Tanzil Uthmani در قالب یک فایل `.txt` (UTF-8)
-در همان گفت‌وگو ارسال می‌شود. وضعیت: نسخهٔ ۰.۴.۳ (بتا).
+در همان گفت‌وگو ارسال می‌شود. وضعیت: نسخهٔ ۰.۴.۴ (بتا).
 
 ## ویژگی‌ها
 
@@ -82,7 +82,7 @@ python -m pytest tests -q
 python scripts/check_repo_hygiene.py
 ```
 
-۹۴ آزمون شامل نرمال‌سازی، ریشه، آیات، گزارش UTF-8، بخش‌بندی گزارش، پرامپت،
+۹۶ آزمون شامل نرمال‌سازی، ریشه، آیات، گزارش UTF-8، بخش‌بندی گزارش، پرامپت،
 لاگ فعالیت، ربات، webhook و خطاها.
 اگر `data/quran.db` نباشد، آزمون‌های داده‌محور **skip** می‌شوند (skip ≠ pass)؛
 ابتدا `scripts/prepare_data.py`. CI روی Python 3.10/3.12:

@@ -78,6 +78,30 @@ class QuranRepository:
                 out.append(r)
         return out
 
+    def lemmas_by_lemma_norm(self, norm):
+        """واژه‌هایی که مدخل (lemma) نرمال‌شده‌شان با ورودی برابر است.
+
+        برای واژه‌هایی که در متن قرآن فقط با اعراب/پسوند آمده‌اند: مثلاً
+        «استکبار» در قرآن به‌صورت «ٱسْتِكْبَارًا» (نرمال: استكبارا) آمده،
+        ولی مدخل آن «استکبار» است.
+        """
+        loose = norm.replace("\u0621", "")
+        cur = self._conn.execute(
+            "SELECT DISTINCT segments.root AS root, segments.lemma AS lemma, "
+            "segments.lemma_norm AS lemma_norm, COALESCE(words.surface, words.arabic) AS arabic "
+            "FROM segments JOIN words ON segments.surah=words.surah "
+            "AND segments.ayah=words.ayah AND segments.word_pos=words.word_pos "
+            "WHERE (segments.lemma_norm=? OR REPLACE(segments.lemma_norm, '\u0621', '')=?) "
+            "AND segments.root != ''", (norm, loose))
+        rows = [dict(r) for r in cur]
+        out, seen = [], set()
+        for r in rows:
+            key = (r["arabic"], r["lemma"], r["root"])
+            if key not in seen:
+                seen.add(key)
+                out.append(r)
+        return out
+
     def lemma_example(self, root):
         """پرتکرارترین مدخل (lemma) یک ریشه، برای نمایش کنار ریشه."""
         cur = self._conn.execute(
