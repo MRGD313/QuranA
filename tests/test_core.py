@@ -139,6 +139,15 @@ def test_lemma_fallback_resolves_inflected_lemma(repo):
         assert res.ok and res.root == "كبر"
 
 
+def test_article_prefix_fallback_resolves_sabireen(repo):
+    """«صابرین» بدون «ال» در قرآن نیامده؛ باید با حذف پیشوند ال پیدا شود."""
+    for word in ["صابرین", "صابرين", "الصابرين", "والصابرين"]:
+        res = resolve_roots(word, normalize_word(word), repo)
+        assert res.ok and not res.ambiguity and res.root == "صبر", word
+    result = search_root("صبر", repo)
+    assert result["unique_ayahs"] == 93
+
+
 @pytest.mark.parametrize("word", ["آیه", "آیة", "آیات", "آيَاتُ", "آیٰت", "ٔایٰت", "الایات"])
 def test_hamza_variants_resolve_to_ayah_root(repo, word):
     """همزهٔ مستقل/ترکیبی و املای فارسی نباید باعث «یافت نشد» شوند."""

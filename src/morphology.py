@@ -117,6 +117,25 @@ def resolve_roots(input_word: str, normalized_word: str, repo) -> RootResolution
                 sample_words=sorted(stems)[:4],
             ))
 
+    # روش ۲.۶: اگر باز هم پیدا نشد، پیشوند «ال» (و حروف چسبیده پیش از آن) را
+    # از فرم قرآنی حذف کن؛ مثلاً «صابرین» ↔ «ٱلصَّٰبِرِينَ / وَٱلصَّٰبِرِينَ».
+    if not options:
+        prefixed_rows = repo.lemmas_by_prefixed_norm(normalized_word)
+        pref_roots = {}
+        for r in prefixed_rows:
+            root_norm = r["root"] if isinstance(r["root"], str) else ""
+            if not root_norm:
+                continue
+            pref_roots.setdefault(root_norm, set()).add(r["arabic"])
+        for root_norm, stems in pref_roots.items():
+            occ = repo.occurrences_of_root(root_norm)
+            options.append(RootOption(
+                root=root_norm,
+                stem_count=len(stems),
+                occurrence_count=len(occ),
+                sample_words=sorted(stems)[:4],
+            ))
+
     if not options:
         return res  # ok=False
 

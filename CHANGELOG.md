@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.5] - 2026-12-23
+
+### Fixed
+
+- Article-prefix fallback: words that appear in the Quran only with the
+  definite article or attached proclitics now resolve when typed without them.
+  E.g. «صابرین» (normalized «صابرين») matches «ٱلصَّٰبِرِينَ / وَٱلصَّٰبِرِينَ /
+  لِلصَّٰبِرِينَ» and resolves to root «صبر» (38 words, 93 verses) instead of
+  «واژه یافت نشد».
+
 ## [0.4.4] - 2026-12-23
 
 ### Fixed

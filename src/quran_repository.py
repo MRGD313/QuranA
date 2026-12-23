@@ -8,6 +8,13 @@
 import sqlite3
 from pathlib import Path
 
+# پیشوندهای عربی «ال» به‌همراه حروف پیش از آن (و/ف/ب/ك/ل) که در رسم‌الخط
+# قرآن به واژه می‌چسبند. ترتیب: بلندترها اول.
+_AL_PREFIXES = (
+    "وبال", "فبال", "وكال", "فكال", "ولل", "فلل",
+    "وال", "فال", "بال", "كال", "لل", "ال",
+)
+
 
 class QuranRepository:
     def __init__(self, db_path):
@@ -100,6 +107,37 @@ class QuranRepository:
             if key not in seen:
                 seen.add(key)
                 out.append(r)
+        return out
+
+    def lemmas_by_prefixed_norm(self, norm):
+        """واژه‌هایی که پس از حذف «ال» (و حروف پیش از آن) با ورودی برابرند.
+
+        مثال: «صابرین» در قرآن همیشه با «ال» یا پیشوند آمده
+        (ٱلصَّٰبِرِينَ، وَٱلصَّٰبِرِينَ، لِلصَّٰبِرِينَ)؛ این روش آن‌ها را پیدا می‌کند.
+        """
+        if len(norm) < 2:
+            return []
+        cur = self._conn.execute(
+            "SELECT DISTINCT segments.root AS root, segments.lemma AS lemma, "
+            "segments.lemma_norm AS lemma_norm, COALESCE(words.surface, words.arabic) AS arabic, "
+            "words.norm AS norm "
+            "FROM segments JOIN words ON segments.surah=words.surah "
+            "AND segments.ayah=words.ayah AND segments.word_pos=words.word_pos "
+            "WHERE words.norm LIKE ? AND segments.root != ''", ("%" + norm,))
+        out, seen = [], set()
+        for r in cur:
+            full = r["norm"] or ""
+            stripped = None
+            for prefix in _AL_PREFIXES:
+                if full.startswith(prefix) and full[len(prefix):] == norm:
+                    stripped = full[len(prefix):]
+                    break
+            if stripped is None:
+                continue
+            key = (r["arabic"], r["lemma"], r["root"])
+            if key not in seen:
+                seen.add(key)
+                out.append(dict(r))
         return out
 
     def lemma_example(self, root):

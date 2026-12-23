@@ -4,7 +4,7 @@ from pathlib import Path
 
 APP_NAME = "QuranA"
 APP_NAME_FA = "قرآنا"
-APP_VERSION = "0.4.4"
+APP_VERSION = "0.4.5"
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
